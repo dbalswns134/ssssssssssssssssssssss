@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>1대1 멀티플레이어</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; text-align: center; margin-top: 50px; background: #f0f2f5; }
+        #status { font-size: 20px; font-weight: bold; color: #333; margin-bottom: 20px; }
+        #gameCanvas { background: #fff; border: 2px solid #333; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+    <h1>1대1 실시간 멀티플레이어</h1>
+    <div id="status">서버에 연결 중...</div>
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const statusDiv = document.getElementById('status');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let myRole = null;
+        let currentRoom = null;
+        let playerPos = { x: 50, y: 50 };
+        let enemyPos = { x: 300, y: 300 };
+
+        socket.on('message', (msg) => {
+            statusDiv.innerText = msg;
+        });
+
+        socket.on('matched', (data) => {
+            myRole = data.role;
+            currentRoom = data.room;
+            statusDiv.innerText = `매칭 완료! 당신은 ${myRole === 'player1' ? '빨간색(플레이어1)' : '파란색(플레이어2)'} 입니다. 방향키를 누르세요.`;
+        });
+
+        // 키보드 입력 전송
+        window.addEventListener('keydown', (e) => {
+            if (!currentRoom) return;
+            let moved = false;
+            if (e.key === 'ArrowUp') { playerPos.y -= 5; moved = true; }
+            if (e.key === 'ArrowDown') { playerPos.y += 5; moved = true; }
+            if (e.key === 'ArrowLeft') { playerPos.x -= 5; moved = true; }
+            if (e.key === 'ArrowRight') { playerPos.x += 5; moved = true; }
+
+            if (moved) {
+                socket.emit('gameAction', { room: currentRoom, pos: playerPos });
+                draw();
+            }
+        });
+
+        socket.on('gameAction', (data) => {
+            enemyPos = data.pos;
+            draw();
+        });
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 내 위치 (빨강 또는 파랑)
+            ctx.fillStyle = (myRole === 'player1') ? 'red' : 'blue';
+            ctx.fillRect(playerPos.x, playerPos.y, 30, 30);
+
+            // 상대 위치 (반대 색상)
+            ctx.fillStyle = (myRole === 'player1') ? 'blue' : 'red';
+            ctx.fillRect(enemyPos.x, enemyPos.y, 30, 30);
+        }
+
+        draw();
+    </script>
+</body>
+</html>
